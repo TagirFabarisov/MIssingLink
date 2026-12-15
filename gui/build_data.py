@@ -12,10 +12,12 @@ which the viewer shows as mixed colours.
 For uploads, the script stores one vector per paper computed from its full text, and the vectors
 of all single needs and assets.
 
-Usage: ../.venv/bin/python build_data.py      -> data/tree.json, data/vectors.npz
+Usage: python build_data.py            all analysed papers        -> data/         (stays on this computer)
+       python build_data.py --public   the random sample of papers -> data_public/  (published with the code)
 """
 import json
 import re
+import sys
 from collections import Counter, defaultdict
 from pathlib import Path
 
@@ -97,10 +99,14 @@ def group_words(papers, labels, n_words=9):
 
 
 def main():
+    public = "--public" in sys.argv
+    sets = ("eval2",) if public else ("eval1", "eval2")     # eval1 holds the reference papers, which are not published
+    out_dir = HERE / ("data_public" if public else "data")
+    out_dir.mkdir(exist_ok=True)
     from sentence_transformers import SentenceTransformer
     model = SentenceTransformer(MODEL)
     papers, items = [], []
-    for ev in ("eval1", "eval2"):
+    for ev in sets:
         authors = json.loads((V1 / ev / "authors.json").read_text())
         for f in sorted((V1 / ev / "profiles").glob("*.json")):
             p = json.loads(f.read_text())
@@ -144,7 +150,7 @@ def main():
         w = np.exp((sim - sim.max(axis=1, keepdims=True)) / TEMPERATURE)
         member = w / w.sum(axis=1, keepdims=True)
         names = group_names(papers, groups)      # automatic keywords, used when no written name exists
-        written = HERE / "data" / "group_names.json"     # names written by hand for an exact set of papers
+        written = out_dir / "group_names.json"     # names written by hand for an exact set of papers
         if written.exists():
             w_names = json.loads(written.read_text())
             for g in range(N_GROUPS):
@@ -159,8 +165,8 @@ def main():
         }
         store[f"paper_{v}"] = P
         store[f"group_{v}"] = groups
-    (HERE / "data" / "tree.json").write_text(json.dumps(out))
-    np.savez_compressed(HERE / "data" / "vectors.npz", **store)
+    (out_dir / "tree.json").write_text(json.dumps(out))
+    np.savez_compressed(out_dir / "vectors.npz", **store)
     for v in VIEWS:
         print(v, [(g["name"], g["size"], g["branch"]) for g in out["views"][v]["groups"]])
     print("papers", len(papers), "items", len(items), "researchers",

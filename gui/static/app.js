@@ -745,6 +745,7 @@ window.addEventListener('drop', e => { e.preventDefault(); $('drop').hidden = tr
 /* ---------- start ---------- */
 fetch('/data/tree.json').then(r => r.json()).then(data => {
   S.data = data; resize();
+  $('count').textContent = data.papers.length + ' Analysed Papers';
   S.sprites = GC.map(c => blob(soft(c), [[0, 0.5], [0.2, 0.36], [0.45, 0.17], [0.7, 0.06], [1, 0]]));
   S.glow = blob(WHITE, [[0, 1], [0.2, 0.55], [0.5, 0.14], [1, 0]]);
   S.cam = { cy: 1, sy: 0, cp: 1, sp: 0 };

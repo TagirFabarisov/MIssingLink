@@ -4,8 +4,10 @@
 # One folder for everything private: notes, style guides, PDFs, samples, design notes, old history
 /private/
 
-# ORBilu harvest: large, re-created by harvest_orbilu.py
-/data/
+# ORBilu harvest: the catalogue as one table is published; the raw records are too large and
+# are re-created by harvest_orbilu.py
+/data/*
+!/data/orbilu_metadata.csv
 
 # Experiments: everything is ignored except scripts and model instructions
 /experiments/**
@@ -15,7 +17,8 @@
 # this script names people in its labels
 /experiments/method01/assets_only.py
 
-# Viewer data: built from the profiles by gui/build_data.py
+# Viewer data: gui/data/ holds all papers analysed on this computer and is never published.
+# gui/data_public/ holds the random sample of public ORBilu papers and is published.
 /gui/data/
 
 # Local settings, Python environment, caches, macOS files, any PDF

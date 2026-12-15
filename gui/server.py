@@ -5,7 +5,10 @@ text alone: the text is cut into passages, each passage is embedded with the loc
 model, and the mean vector is compared with the 55 analysed papers. No language model is used
 and nothing leaves this computer.
 
-Usage: ../.venv/bin/python server.py [port]     then open http://127.0.0.1:8765
+The viewer shows the papers in data/ when that folder exists (all papers analysed on this computer),
+and otherwise the published sample in data_public/.
+
+Usage: python server.py [port] [data folder]     then open http://127.0.0.1:8765
 """
 import json
 import os
@@ -21,18 +24,17 @@ from urllib.parse import unquote
 
 import numpy as np
 
-os.environ.setdefault("HF_HUB_OFFLINE", "1")     # use the stored copy of the embedding model; no network access
-
 HERE = Path(__file__).parent
 MODEL = "BAAI/bge-base-en-v1.5"
 CHUNK_WORDS, MAX_CHUNKS = 180, 60
 MAX_BYTES = 40 * 1024 * 1024
 N_NEIGHBOURS, SHARPNESS = 6, 0.03
 STATIC = {"/": ("static/index.html", "text/html"), "/app.js": ("static/app.js", "text/javascript"),
-          "/style.css": ("static/style.css", "text/css"), "/data/tree.json": ("data/tree.json", "application/json")}
+          "/style.css": ("static/style.css", "text/css")}
 
-V = dict(np.load(HERE / "data" / "vectors.npz", allow_pickle=False))
-TREE = json.loads((HERE / "data" / "tree.json").read_text())
+DATA = HERE / (sys.argv[2] if len(sys.argv) > 2 else "data" if (HERE / "data" / "tree.json").exists() else "data_public")
+V = dict(np.load(DATA / "vectors.npz", allow_pickle=False))
+TREE = json.loads((DATA / "tree.json").read_text())
 TITLE = {p["id"]: p["title"] for p in TREE["papers"]}
 model, model_lock = None, threading.Lock()
 
@@ -42,7 +44,11 @@ def get_model():
     with model_lock:
         if model is None:
             from sentence_transformers import SentenceTransformer
-            model = SentenceTransformer(MODEL)
+            try:                                     # the stored copy of the embedding model, without any network access
+                model = SentenceTransformer(MODEL, local_files_only=True)
+            except Exception:                        # first start on a computer: download the model once (about 440 MB)
+                print("Downloading the embedding model (once) ...", flush=True)
+                model = SentenceTransformer(MODEL)
     return model
 
 
@@ -119,6 +125,8 @@ class Handler(BaseHTTPRequestHandler):
         path = self.path.split("?")[0]
         if path == "/api/status":
             return self.send(200, {"model_ready": model is not None})
+        if path == "/data/tree.json":
+            return self.send(200, (DATA / "tree.json").read_bytes(), "application/json")
         if path in STATIC:
             f, ctype = STATIC[path]
             return self.send(200, (HERE / f).read_bytes(), ctype)
@@ -149,5 +157,5 @@ class Handler(BaseHTTPRequestHandler):
 if __name__ == "__main__":
     port = int(sys.argv[1]) if len(sys.argv) > 1 else 8765
     threading.Thread(target=get_model, daemon=True).start()      # load the embedding model in advance
-    print(f"Viewer at http://127.0.0.1:{port}", flush=True)
+    print(f"Viewer at http://127.0.0.1:{port}  ({len(TREE['papers'])} papers from {DATA.name}/)", flush=True)
     ThreadingHTTPServer(("127.0.0.1", port), Handler).serve_forever()

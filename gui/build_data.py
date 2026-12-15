@@ -14,6 +14,7 @@ of all single needs and assets.
 
 Usage: python build_data.py            all analysed papers        -> data/         (stays on this computer)
        python build_data.py --public   the random sample of papers -> data_public/  (published with the code)
+       add --links to only add the years and the links between papers to data that is already built
 """
 import json
 import re
@@ -26,7 +27,7 @@ from scipy.cluster.hierarchy import fcluster, linkage
 from sklearn.feature_extraction.text import TfidfVectorizer
 
 HERE = Path(__file__).parent
-V1 = HERE.parent / "experiments" / "method01"
+V1 = HERE.parent / "experiments" / "method01"     # profiles and paper texts, kept on this computer only
 MODEL = "BAAI/bge-base-en-v1.5"
 N_BRANCHES, N_GROUPS = 3, 8
 TEMPERATURE = 0.04
@@ -51,7 +52,63 @@ def short_name(author):
     return (given.strip()[:1] + ". " if given.strip() else "") + fam.title(), fam.isupper()
 
 
+SUBJECT_END = re.compile(r"\s*(?::|–|—|\(|;| - | for | of | in | on | with | via | using | applied to | under | based on ).*$")
+GENERIC = {"studies", "science", "sciences", "research", "analysis", "theory", "systems", "methods", "engineering", "learning", "data",
+           "evaluation", "management", "modeling", "modelling", "optimization", "design", "development", "applications", "technology",
+           "processing", "detection", "general", "policy", "history", "education"}
+SMALL = {"and", "the", "for", "with", "from"}
+
+
+def subject_phrases(field):
+    """The subject phrases of a field line: what stands before the first colon, dash or preposition, without
+    text in brackets, split at slashes, commas and 'and'. 'Software engineering / machine learning for source
+    code (...)' gives 'Software engineering' and 'machine learning'."""
+    head = re.sub(r"\s+", " ", re.sub(r"\([^)]*(\)|$)", " ", field.split(":")[0]))
+    return [q for q in (SUBJECT_END.sub("", part).strip() for part in re.split(r"\s*/\s*|,| and | & ", head)) if q]
+
+
 def group_names(papers, labels):
+    """A name for each group: its two most characteristic subject phrases, taken from the field lines of its
+    papers. A phrase counts when it ends a subject phrase ('machine learning' in 'adversarial machine learning'),
+    so the name is never a cut-off fragment. A phrase scores higher the more often it occurs in the group, the
+    larger the share of all its occurrences that fall in this group, and the longer it is. Groups without such
+    a phrase are named by their characteristic words."""
+    count, shown = defaultdict(Counter), {}
+    for p, g in zip(papers, labels):
+        seen = set()
+        for phrase in subject_phrases(p["field"]):
+            words = [(m.group().lower(), m.start()) for m in re.finditer(r"[A-Za-z][A-Za-z\-]{2,}", phrase) if m.group().lower() not in SMALL]
+            for k in (1, 2, 3):
+                if len(words) < k or (k == 1 and (words[-1][0] in GENERIC or words[-1][0].endswith(("al", "ive", "ous", "ary")))):   # no lone general word or adjective
+                    continue
+                key = " ".join(w for w, _ in words[-k:])
+                if key not in seen:
+                    seen.add(key)
+                    count[g][key] += 1
+                    text = phrase[words[-k][1]:]
+                    shown.setdefault(key, text[0].upper() + text[1:])
+    groups = sorted(set(labels))
+    total = Counter()
+    for g in groups:
+        total.update(count[g])
+    fallback, names = None, {}
+    for g in groups:
+        score = {key: n * (n / total[key]) * (1, 1.3, 1.45)[len(key.split()) - 1] for key, n in count[g].items()}
+        picked = []
+        for key in sorted(score, key=lambda t: (-score[t], t)):
+            if not any(set(key.split()) & set(q.split()) for q in picked):
+                picked.append(key)
+            if len(picked) == 2:
+                break
+        if picked:
+            names[g] = " · ".join(shown[t] for t in picked)
+        else:
+            fallback = fallback or word_names(papers, labels)
+            names[g] = fallback[g]
+    return names
+
+
+def word_names(papers, labels):
     """Characteristic words of each group, from the field line and title of its papers."""
     docs = defaultdict(str)
     for p, g in zip(papers, labels):
@@ -98,11 +155,70 @@ def group_words(papers, labels, n_words=9):
     return out
 
 
+def paper_years(sets):
+    """Publication year of every analysed paper, looked up in the ORBilu catalogue by the record number.
+    A paper that is not in the catalogue has no year (None) and is never hidden by the year filter."""
+    import csv
+    csv.field_size_limit(10 ** 9)
+    root = HERE.parent.parent
+    catalogue = {}
+    for name in ("orbilu_catalogue.csv", "orbilu_metadata.csv"):          # the second one exists on this computer only
+        f = root / "data" / name
+        if f.exists():
+            with open(f, newline="") as fh:
+                for r in csv.DictReader(fh):
+                    if r["year"].isdigit():
+                        catalogue[r["id"]] = int(r["year"])
+    years = {}
+    for ev in sets:
+        for pid, k in json.loads((V1 / ev / "key.json").read_text()).items():
+            rec = k["id"] if isinstance(k, dict) else "10993/" + (re.findall(r"(\d+)$", k) or [""])[0]
+            years[pid] = catalogue.get(rec)
+    return years
+
+
+def paper_links(E, item_paper, item_kind, item_text, n_links=5):
+    """Links between papers, shown when a paper is selected in the viewer.
+      fills  the papers whose assets are closest in wording to something this paper lacks
+      helps  the papers whose needs are closest in wording to something this paper has
+    The closeness is the largest cosine similarity between one item of each paper. Nothing is judged."""
+    item_paper, item_kind = np.array(item_paper), np.array(item_kind)
+    papers = list(dict.fromkeys(item_paper.tolist()))
+    S = E @ E.T
+    out = {}
+    for pid in papers:
+        out[pid] = {}
+        for name, mine, theirs in (("fills", "lacks", "has"), ("helps", "has", "lacks")):
+            rows = np.where((item_paper == pid) & (item_kind == mine))[0]
+            best = []
+            for other in papers:
+                cols = np.where((item_paper == other) & (item_kind == theirs))[0]
+                if other == pid or not len(rows) or not len(cols):
+                    continue
+                sub = S[np.ix_(rows, cols)]
+                r, c = np.unravel_index(sub.argmax(), sub.shape)
+                best.append((float(sub[r, c]), other, str(item_text[rows[r]]), str(item_text[cols[c]])))
+            best.sort(reverse=True)
+            out[pid][name] = [{"paper": o, "sim": round(s, 3), "mine": a, "theirs": b} for s, o, a, b in best[:n_links]]
+    return out
+
+
 def main():
     public = "--public" in sys.argv
     sets = ("eval2",) if public else ("eval1", "eval2")     # eval1 holds the reference papers, which are not published
     out_dir = HERE / ("data_public" if public else "data")
     out_dir.mkdir(exist_ok=True)
+    years = paper_years(sets)
+    if "--years" in sys.argv or "--links" in sys.argv:    # only add years and links to data that is already built
+        tree = json.loads((out_dir / "tree.json").read_text())
+        z = np.load(out_dir / "vectors.npz", allow_pickle=False)
+        links = paper_links(z["items"], z["item_paper"], z["item_kind"], z["item_text"])
+        for p in tree["papers"]:
+            p["year"] = years.get(p["id"])
+            p.update(links[p["id"]])
+        (out_dir / "tree.json").write_text(json.dumps(tree))
+        print("years and links added to", len(tree["papers"]), "papers | without year:", sum(p["year"] is None for p in tree["papers"]))
+        return
     from sentence_transformers import SentenceTransformer
     model = SentenceTransformer(MODEL)
     papers, items = [], []
@@ -113,7 +229,7 @@ def main():
             pid = f.stem
             names = [short_name(a) for a in authors.get(pid, [])]
             papers.append({"id": pid, "title": p.get("title", pid), "field": p.get("field", ""),
-                           "summary": p.get("summary", ""),
+                           "summary": p.get("summary", ""), "year": years.get(pid),
                            "authors": [{"name": n, "unilu": u} for n, u in names],
                            "has": [x["neutral"] for x in p["has"]],
                            "lacks": [re.sub(r"^Needs (\w)", lambda m: m.group(1).upper(), x["neutral"]) for x in p["lacks"]],
@@ -165,6 +281,9 @@ def main():
         }
         store[f"paper_{v}"] = P
         store[f"group_{v}"] = groups
+    links = paper_links(E, [x["paper"] for x in items], [x["kind"] for x in items], [x["text"] for x in items])
+    for p in papers:
+        p.update(links[p["id"]])
     (out_dir / "tree.json").write_text(json.dumps(out))
     np.savez_compressed(out_dir / "vectors.npz", **store)
     for v in VIEWS:

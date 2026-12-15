@@ -1,9 +1,10 @@
 """Local service of the viewer. Serves the interface and places an uploaded paper.
 
-An uploaded paper has no profile of needs and assets. It is placed by the similarity of its
-text alone: the text is cut into passages, each passage is embedded with the local embedding
-model, and the mean vector is compared with the 55 analysed papers. No language model is used
-and nothing leaves this computer.
+An uploaded paper is placed in two steps. First by its text: the text is cut into passages, each passage is
+embedded with the local embedding model, and the mean vector is compared with the analysed papers. Then, when
+the `claude` command is installed, a language model lists what the paper has and lacks (read_paper.py), and each
+lack is compared with the assets of the analysed papers, each asset with their needs. Only this second step
+sends the text of the paper to a service; without the command nothing leaves this computer.
 
 The viewer shows the papers in data/ when that folder exists (all papers analysed on this computer),
 and otherwise the published sample in data_public/.
@@ -23,6 +24,8 @@ from pathlib import Path
 from urllib.parse import unquote
 
 import numpy as np
+
+import read_paper
 
 HERE = Path(__file__).parent
 MODEL = "BAAI/bge-base-en-v1.5"
@@ -68,6 +71,36 @@ def extract_text(data):
     return text[:120000]
 
 
+def read_with_model(text):
+    """The language model lists what the uploaded paper has and lacks (one model call). Each lack is then
+    compared with the assets of the analysed papers, and each asset with their needs: the five closest papers
+    of each kind are returned with the two texts and their closeness. None of these links is judged.
+    Returns (None, [], []) when the command is not installed or the call fails."""
+    try:
+        prof = read_paper.read_paper(text)
+    except Exception as e:
+        print("the model could not read the upload:", e, flush=True)
+        return None, [], []
+    out = {}
+    for name, mine, theirs in (("fills", "lacks", "has"), ("helps", "has", "lacks")):
+        rows = []
+        if prof[mine]:
+            Q = get_model().encode(prof[mine], normalize_embeddings=True, show_progress_bar=False)
+            S = Q @ V["items"].T                                   # my items against every item of the analysed papers
+            S[:, V["item_kind"] != theirs] = -1
+            best = {}
+            for j in np.argsort(-S.max(axis=0))[:400]:
+                pid = str(V["item_paper"][j])
+                if pid not in best:
+                    r = int(S[:, j].argmax())
+                    best[pid] = {"paper": pid, "sim": round(float(S[r, j]), 3), "mine": prof[mine][r], "theirs": str(V["item_text"][j])}
+                if len(best) == 5:
+                    break
+            rows = list(best.values())
+        out[name] = rows
+    return prof, out["fills"], out["helps"]
+
+
 def place(text):
     words = text.split()
     passages = [" ".join(words[i:i + CHUNK_WORDS]) for i in range(0, len(words), CHUNK_WORDS)][:MAX_CHUNKS]
@@ -103,11 +136,13 @@ def place(text):
                 break
         closest[kind] = rows
     skip = ("www.", "http", "doi", "available online", "©", "arxiv")          # publisher lines, not the title
+    profile, fills, helps = read_with_model(text)
     first = next((l.strip() for l in text.splitlines()
                   if len(l.strip()) > 15 and not any(s in l.lower() for s in skip)), "")
     step = max(1, len(passages) // 8)                 # short pieces of the text, shown while the paper is drawn in
     snippets = [" ".join(q.split()[:9]) for q in passages[::step]][:8]
-    return {"title_guess": first[:160], "passages": len(passages), "views": views, "closest": closest, "snippets": snippets}
+    return {"title_guess": first[:160], "passages": len(passages), "views": views, "closest": closest, "snippets": snippets,
+            "profile": profile, "fills": fills, "helps": helps}
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -124,7 +159,7 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         path = self.path.split("?")[0]
         if path == "/api/status":
-            return self.send(200, {"model_ready": model is not None})
+            return self.send(200, {"model_ready": model is not None, "reader": read_paper.available(), "tree": len(TREE["papers"])})
         if path == "/data/tree.json":
             return self.send(200, (DATA / "tree.json").read_bytes(), "application/json")
         if path in STATIC:

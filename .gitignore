@@ -4,10 +4,10 @@
 # One folder for everything private: notes, style guides, PDFs, samples, design notes, old history
 /private/
 
-# ORBilu harvest: the catalogue as one table is published; the raw records are too large and
+# ORBilu harvest: the catalogue as one table (orbilu_catalogue.csv) is published; the raw records are too large and
 # are re-created by harvest_orbilu.py
 /data/*
-!/data/orbilu_metadata.csv
+!/data/orbilu_catalogue.csv
 
 # Experiments: everything is ignored except scripts and model instructions
 /experiments/**

@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MissingLink</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <div class="brand">MissingLink <span>55 Analysed Papers</span></div>
+  <nav class="tabs" role="tablist" aria-label="Group the papers by">
+    <button role="tab" data-view="lacks" class="on" aria-selected="true">What Papers Lack</button>
+    <button role="tab" data-view="has" aria-selected="false">What Papers Have</button>
+    <button role="tab" data-view="all" aria-selected="false">Both</button>
+  </nav>
+  <div class="mode" role="group" aria-label="What a node stands for">
+    <span>Nodes</span>
+    <button data-mode="papers" class="on" aria-pressed="true">Papers</button>
+    <button data-mode="authors" aria-pressed="false">Authors</button>
+  </div>
+  <button id="upload-btn" class="primary">Upload Paper</button>
+  <input id="file" type="file" accept=".pdf,.txt,application/pdf,text/plain" multiple hidden>
+</header>
+
+<canvas id="tree" aria-label="Tree of groups, papers and researchers"></canvas>
+
+<aside id="legend" aria-label="Groups"></aside>
+<aside id="panel" hidden></aside>
+<div id="tip" hidden></div>
+<div id="toast" hidden></div>
+<div id="drop" hidden>Drop the Paper to Place It in the Tree</div>
+
+<script src="app.js"></script>
+</body>
+</html>

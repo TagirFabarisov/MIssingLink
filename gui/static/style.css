@@ -1,0 +1,105 @@
+:root {
+  color-scheme: dark;
+  --surface: #080a0f;          /* the page behind the tree */
+  --bar: #151923;              /* the strip that holds the tabs */
+  --surface-raised: #12151d;
+  --line: #2a3040;
+  --text: #ecf1ff;
+  --text-2: #98a0b4;
+  --font: Calibri, Carlito, "Avenir Next", "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+}
+
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; }
+body { background: var(--surface); color: var(--text); overflow: hidden; font: 15.5px/1.45 var(--font); }
+
+header {
+  position: fixed; inset: 0 0 auto 0; height: 52px; z-index: 5;
+  display: flex; align-items: flex-end; gap: 22px; padding: 0 18px;
+  background: var(--bar); border-bottom: 1px solid var(--line);
+}
+.brand { align-self: center; font-size: 18px; font-weight: 600; letter-spacing: 0.01em; white-space: nowrap; }
+.brand span { font-weight: 400; color: var(--text-2); margin-left: 10px; font-size: 15px; }
+
+/* the three views, drawn like the tabs of a browser */
+.tabs { display: flex; align-items: flex-end; gap: 3px; margin-left: 10px; height: 100%; }
+.tabs button {
+  position: relative; font: 400 16px var(--font); color: var(--text-2); cursor: pointer; white-space: nowrap;
+  background: rgba(255, 255, 255, 0.035); border: 1px solid transparent; border-bottom: 0;
+  border-radius: 10px 10px 0 0; padding: 8px 20px 9px; margin-bottom: -1px; height: 38px;
+}
+.tabs button:hover { color: var(--text); background: rgba(255, 255, 255, 0.07); }
+.tabs button.on {
+  color: var(--text); font-weight: 600; background: var(--surface);
+  border-color: var(--line); height: 40px;
+}
+.tabs button.on::after { content: ""; position: absolute; left: 0; right: 0; bottom: -1px; height: 2px; background: var(--surface); }
+
+/* what a node stands for: a paper or an author */
+.mode { align-self: center; margin-left: auto; display: flex; align-items: center; }
+.mode span { color: var(--text-2); margin-right: 9px; font-size: 15px; }
+.mode button { font: 400 15px var(--font); color: var(--text-2); background: none; border: 1px solid var(--line); padding: 6px 13px; cursor: pointer; white-space: nowrap; }
+.mode button:first-of-type { border-radius: 8px 0 0 8px; }
+.mode button:last-of-type { border-radius: 0 8px 8px 0; border-left: 0; }
+.mode button:hover { color: var(--text); }
+.mode button.on { color: var(--text); font-weight: 600; background: rgba(255, 255, 255, 0.1); }
+
+button.primary {
+  align-self: center; font: 600 15.5px var(--font); cursor: pointer; white-space: nowrap;
+  padding: 7px 16px; border-radius: 8px; color: #080a0f; background: var(--text); border: 0;
+}
+button.primary:hover { background: #ffffff; }
+button:focus-visible { outline: 2px solid #338ced; outline-offset: 2px; }
+
+canvas { position: fixed; inset: 0; width: 100vw; height: 100vh; display: block; cursor: grab; }
+canvas.dragging { cursor: grabbing; }
+canvas.pointing { cursor: pointer; }
+
+/* colour key: a strip along the bottom, so it never covers the tree */
+#legend { position: fixed; left: 0; right: 0; bottom: 0; z-index: 4; padding: 7px 16px 9px; font-size: 14px; color: var(--text-2);
+  display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 3px 20px;
+  background: linear-gradient(to top, rgba(8, 10, 15, 0.95) 60%, rgba(8, 10, 15, 0)); }
+#legend .head { display: none; }
+#legend .row { display: flex; align-items: center; gap: 7px; cursor: pointer; white-space: nowrap; }
+#legend .row:hover { color: var(--text); }
+#legend i { width: 10px; height: 10px; border-radius: 50%; flex: none; }
+#legend .n { opacity: 0.65; font-variant-numeric: tabular-nums; }
+#legend .note { flex-basis: 100%; text-align: center; font-size: 13px; opacity: 0.7; margin-top: 2px; }
+@media (max-width: 1250px) { #legend .note { display: none; } }
+@media (max-width: 1050px) { .brand span, .mode span { display: none; } header { gap: 10px; padding: 0 10px; } .tabs { margin-left: 0; } .tabs button { padding: 8px 11px 9px; font-size: 15px; } .mode button { padding: 6px 9px; } button.primary { padding: 7px 11px; } }
+
+#panel {
+  position: fixed; top: 64px; right: 14px; bottom: 14px; width: 360px; z-index: 6;
+  background: var(--surface-raised); border: 1px solid var(--line); border-radius: 12px;
+  padding: 18px 18px 22px; overflow-y: auto; box-shadow: 0 10px 40px rgba(0, 0, 0, 0.5);
+}
+#panel h2 { font-size: 19px; line-height: 1.28; margin: 0 28px 6px 0; font-weight: 600; }
+#panel h3 { font-size: 15px; color: var(--text-2); margin: 18px 0 6px; font-weight: 600; }
+#panel p { margin: 0 0 8px; }
+#panel .muted { color: var(--text-2); }
+#panel .close { position: absolute; top: 12px; right: 12px; border: 0; background: none; color: var(--text-2); font-size: 22px; cursor: pointer; line-height: 1; }
+#panel ul { margin: 0; padding-left: 18px; }
+#panel li { margin-bottom: 7px; }
+#panel .member { display: grid; grid-template-columns: 9px 1fr 40px; gap: 9px; align-items: center; margin: 4px 0; }
+#panel .member i { width: 9px; height: 9px; border-radius: 50%; }
+#panel .member b { font-weight: 400; color: var(--text-2); text-align: right; font-variant-numeric: tabular-nums; }
+#panel .bar { height: 3px; border-radius: 2px; margin: -1px 0 6px 18px; opacity: 0.8; }
+#panel a { color: inherit; text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 3px; cursor: pointer; }
+#panel a:hover { text-decoration-color: var(--text); }
+#panel .note { font-size: 14px; color: var(--text-2); border-left: 2px solid var(--line); padding-left: 10px; margin-top: 14px; }
+
+#tip {
+  position: fixed; z-index: 7; pointer-events: none; max-width: 320px; padding: 7px 11px;
+  background: #ecf1ff; color: #080a0f; border-radius: 8px; font-size: 14.5px; line-height: 1.3;
+}
+#tip small { display: block; opacity: 0.7; margin-top: 2px; font-size: 13.5px; }
+#toast {
+  position: fixed; left: 50%; bottom: 26px; transform: translateX(-50%); z-index: 8;
+  background: #ecf1ff; color: #080a0f; padding: 9px 16px; border-radius: 8px;
+}
+#drop {
+  position: fixed; inset: 64px 14px 14px; z-index: 9; display: flex; align-items: center; justify-content: center;
+  border: 2px dashed var(--text-2); border-radius: 14px; font-size: 19px; color: var(--text);
+  background: rgba(8, 10, 15, 0.8); pointer-events: none;
+}
+[hidden] { display: none !important; }

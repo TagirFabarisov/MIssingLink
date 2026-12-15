@@ -1,0 +1,27 @@
+# Only code is published: the scripts, the instructions given to the model, and the viewer.
+# Notes, papers, data and all results stay on this computer.
+
+# One folder for everything private: notes, style guides, PDFs, samples, design notes, old history
+/private/
+
+# ORBilu harvest: large, re-created by harvest_orbilu.py
+/data/
+
+# Experiments: everything is ignored except scripts and model instructions
+/experiments/**
+!/experiments/**/
+!/experiments/**/*.py
+!/experiments/**/prompts/*.md
+# this script names people in its labels
+/experiments/method01/assets_only.py
+
+# Viewer data: built from the profiles by gui/build_data.py
+/gui/data/
+
+# Local settings, Python environment, caches, macOS files, any PDF
+/.claude/
+.venv/
+__pycache__/
+*.pyc
+.DS_Store
+*.pdf

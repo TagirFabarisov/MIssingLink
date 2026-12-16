@@ -24,7 +24,9 @@ header {
   font-family: var(--ui); text-transform: uppercase; letter-spacing: 0.1em;
 }
 .brand { font-size: 17px; font-weight: 500; letter-spacing: 0.26em; white-space: nowrap; color: var(--text); }
-.brand span { font-weight: 500; color: var(--text-2); margin-left: 14px; font-size: 13px; letter-spacing: 0.12em; }
+.brand { cursor: pointer; }
+.brand:hover { color: var(--accent); }
+.brand span { cursor: default; font-weight: 500; color: var(--text-2); margin-left: 14px; font-size: 13px; letter-spacing: 0.12em; }
 
 /* the three views */
 .tabs { display: flex; align-items: center; gap: 4px; }
@@ -49,7 +51,7 @@ header {
 #help section { position: relative; width: min(800px, 100%); max-height: 100%; overflow-y: auto; background: var(--surface-raised);
   border: 1px solid var(--line); padding: 20px 26px 22px; box-shadow: 0 10px 40px rgba(0, 0, 0, 0.6); }
 #help h2 { margin: 0 0 6px; font: 500 17px var(--ui); text-transform: uppercase; letter-spacing: 0.2em; }
-#help h3 { margin: 15px 0 5px; font: 500 12.5px var(--ui); text-transform: uppercase; letter-spacing: 0.16em; color: var(--accent); }
+#help h3 { margin: 12px 0 4px; font: 500 12.5px var(--ui); text-transform: uppercase; letter-spacing: 0.16em; color: var(--accent); }
 #help p { margin: 0; }
 #help .muted { color: var(--text-2); }
 #help dl { display: grid; grid-template-columns: 236px 1fr; gap: 4px 18px; margin: 0; line-height: 1.38; }
@@ -155,3 +157,20 @@ canvas.pointing { cursor: pointer; }
   background: rgba(8, 10, 15, 0.8); pointer-events: none;
 }
 [hidden] { display: none !important; }
+
+/* Save as PDF: a button in the side panel of an upload. While printing, only the panel is on the page, in dark
+   text on white. */
+.save-pdf { font: 500 12.5px var(--ui); text-transform: uppercase; letter-spacing: 0.1em; cursor: pointer; color: var(--accent);
+  background: rgba(125, 180, 255, 0.13); border: 0; box-shadow: inset 0 0 0 1px rgba(125, 180, 255, 0.45); padding: 5px 11px 4px;
+  clip-path: polygon(6px 0, 100% 0, 100% calc(100% - 6px), calc(100% - 6px) 100%, 0 100%, 0 6px); }
+.save-pdf:hover { color: #06101f; background: var(--accent); }
+#panel .save-pdf { margin: 2px 0 8px; }
+@media print {
+  html, body { height: auto !important; overflow: visible !important; background: #fff !important; }
+  body.print-panel { --text: #111; --text-2: #333; --text-3: #555; --line: #bbb; --surface: #fff; --surface-raised: #fff; --accent: #1d4f91; color: #111; }
+  body.print-panel > *:not(#panel) { display: none !important; }
+  body.print-panel #panel { position: static; inset: auto; width: 100%; padding: 0; background: #fff; display: block; max-height: none; overflow: visible; border: 0; box-shadow: none; }
+  body.print-panel #panel :is(.close, .save-pdf) { display: none !important; }
+  #panel li { break-inside: avoid; }
+  body.print-panel #panel::after { content: "Saved from MissingLink. A language model wrote the lists of this paper. The links to other papers come from closeness of wording; nobody has judged them."; display: block; margin-top: 18px; font-size: 12px; color: #555; }
+}

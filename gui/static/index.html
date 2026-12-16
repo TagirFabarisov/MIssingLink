@@ -4,15 +4,16 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>MissingLink</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='6' fill='%23080a0f'/><path d='M8 23 L16 9 L25 20' fill='none' stroke='%23ecf1ff' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/><circle cx='8' cy='23' r='4' fill='%237db4ff'/><circle cx='16' cy='9' r='4' fill='%23ecf1ff'/><circle cx='25' cy='20' r='4' fill='%237db4ff'/></svg>">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 <header>
-  <div class="brand">MissingLink <span id="count"></span></div>
+  <div class="brand" title="Start again: without your uploads and filters (also Shift+R)">MissingLink <span id="count"></span></div>
   <button id="help-btn" aria-label="Help" title="How to use MissingLink">?</button>
   <nav class="tabs" role="tablist" aria-label="Group the papers by">
-    <button role="tab" data-view="lacks" class="on" aria-selected="true">What Papers Lack</button>
-    <button role="tab" data-view="has" aria-selected="false">What Papers Have</button>
+    <button role="tab" data-view="lacks" class="on" aria-selected="true">What Research Lacks</button>
+    <button role="tab" data-view="has" aria-selected="false">What Research Has</button>
     <button role="tab" data-view="all" aria-selected="false">Both</button>
   </nav>
   <div class="mode" role="group" aria-label="What a node stands for">
@@ -49,6 +50,7 @@
       <dt>Scroll, or the control at the left</dt><dd>Zoom: groups, whole tree, one word per paper, authors.</dd>
       <dt>Drag</dt><dd>Move the tree.</dd>
       <dt>Double-click the background</dt><dd>Back to the whole tree.</dd>
+      <dt>Click the name MissingLink</dt><dd>Start again, without your uploads and filters.</dd>
     </dl>
     <h3>Click</h3>
     <dl>
@@ -59,6 +61,7 @@
     <h3>Find collaboration for your own work</h3>
     <dl>
       <dt>Find Collaboration</dt><dd>Upload your paper (PDF or text), or drop it on the page. A language model lists what it has and lacks. It is placed in the tree and linked to the papers, and their authors, that have what it lacks. You can add several papers.</dd>
+      <dt>Save as PDF</dt><dd>A button in the panel of an uploaded paper.</dd>
     </dl>
     <h3>Top menu and legend</h3>
     <dl>

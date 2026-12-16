@@ -33,7 +33,10 @@ through what they lack.
   You can rename labels, inspect links and filter the tree by group or year. The question
   mark in the top menu opens a short guide.
 - Find Collaboration places an uploaded paper in the tree. A language model lists what the
-  paper has and lacks, and the paper is linked to the papers that have what it lacks.
+  paper has and lacks, and the paper is linked to the papers that have what it lacks. While
+  the model reads, the paper floats above the tree with an estimated percentage. Its details
+  can be saved as a PDF.
+- A click on the name MissingLink starts again from a clean tree.
 - The harvested ORBilu catalogue is in `data/orbilu_catalogue.csv` (56,460 records).
 
 **Run it**

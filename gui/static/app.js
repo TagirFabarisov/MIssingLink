@@ -130,23 +130,27 @@ function shortLabels() {
   }
 }
 
-/* Order of arrival of the papers during the opening. The pace rises gently: the gap between two papers
-   shrinks from about 0.7 s to about 0.25 s. */
+/* Order of arrival of the papers during the opening. The pace rises gently towards the end. The whole
+   opening takes about 7 to 11 seconds, whatever the number of papers. */
 function buildIntro() {
   const T = S.T, r = rng(20261215);
   const ids = S.papers.map(n => n.id);
   for (let i = ids.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [ids[i], ids[j]] = [ids[j], ids[i]]; }
-  const N = ids.length, SPAN = 20;
+  // The opening is short. With few papers every paper is shown on its way in, about a third of a second apart.
+  // With many, the tree still grows paper by paper within the same few seconds, but only some of them send
+  // their title, names and summary ahead, so the text stays readable.
+  const N = ids.length, SPAN = clamp(0.3 * N, 3, 6.5), FIRST = 2.3, SHOWN = 26, every = Math.max(1, N / SHOWN);
   ids.forEach((id, i) => {
-    const f = i / (N - 1), a = 3.0 + SPAN * Math.pow(f, 0.72), fl = 2.9 - 0.9 * f;
+    const f = i / (N - 1 || 1), a = FIRST + SPAN * Math.pow(f, 0.72), fl = 2.2 - 0.6 * f;
     T.arr[id] = a; T.v[id] = 1 - 0.25 * f;
+    if (Math.floor(i / every) === Math.floor((i - 1) / every) && i > 0) return;      // this paper arrives without text
     const p = S.nodes.get(id).paper;
     const uni = p.authors.filter(x => x.unilu).map(x => x.name);
     const names = (uni.length ? uni : p.authors.map(x => x.name)).slice(0, 3).join('  ·  ');
     [[clip(p.title, 54), 17, '400', 0, 0.95], [names, 14.5, '400', 0.16, 0.7], [clip(p.summary, 70), 13.5, 'italic 400', 0.3, 0.5]].forEach(([text, size, style, off, ink]) =>
       T.frags.push({ text, size, style, ink, launch: a - fl + off, arrive: a + off, ang: -0.06 + 1.12 * r(), rad: r(), bend: (r() - 0.5) * 2 }));
   });
-  T.a0 = 3.0; T.end = 3.0 + SPAN + 2.4;
+  T.a0 = FIRST; T.end = FIRST + SPAN + 2.3;                                   // the last paper has grown in by then
 }
 
 /* A node that stands for a paper while the nodes are authors: its first author of the university. */
@@ -543,11 +547,14 @@ function draw() {
       if (k || S.near1 > 0.02) for (const n of [...L].sort((a, b) => b.m - a.m)) if (rank(n) === k) paperLabel(n);
       for (const q of sats) if (Math.max(rank(q.host), sel === q.person ? 2 : 0) === k) dotName(q);
     }
-  } else {                                                                   // names of authors appear when zoomed in
-    const za = smooth((S.zoom - 1.25) / 0.5);
-    for (const k of [2, 1, 0]) for (const q of [...L].sort((a, b) => b.m - a.m)) {
+  } else {
+    // Names of the authors. There are far fewer authors than papers, so the names are shown from the whole-tree
+    // level on, in every group, as many as fit: the authors with the most papers first. Zooming in makes room
+    // for the rest. They leave only when the groups merge into clouds.
+    const za = 1 - M;
+    for (const k of [2, 1, 0]) for (const q of [...L].sort((a, b) => b.papers.length - a.papers.length || b.m - a.m)) {
       const mine = S.hover === q || sel === q, r = mine ? 2 : lit(q) ? 1 : 0;
-      if (r === k && q.pop > 0.9 && (r || za > 0.02)) putLabel(q.name, q.sx, q.sy, zr(q) + 3, r === 2 ? 14 : 13, r ? 0.97 : 0.9 * za * (S.det[q.group] ?? 0) * fo(q) * hush, r ? '600' : '400', WHITE, true, r > 0, r > 0);
+      if (r === k && q.pop > 0.9 && (r || za > 0.02)) putLabel(q.name, q.sx, q.sy, zr(q) + 3, r === 2 ? 14 : 13.5, r ? 0.97 : 0.94 * za * fo(q) * hush, r ? '600' : '400', WHITE, true, r > 0, r > 0);
     }
   }
   paintTopLabels();
@@ -584,8 +591,26 @@ function drawUploads() {
   const now = S.now, right = $('panel').hidden ? 0 : 374;
   S.uploads.forEach((u, i) => {
     if (u.state === 'placed' || u.off) return;
-    const home = [S.W - right - 120, 150 + 74 * i], n = S.nodes.get(u.id);
+    const home = u.home || [S.W - right - 120, 150 + 74 * i], n = S.nodes.get(u.id);
     let pos = home, e = 0;
+    if (u.state === 'floating' || u.state === 'reading') {
+      // An upload that has no place yet: while the model reads it ('reading') it drifts above the tree and now and
+      // then tries a link to a paper nearby. When its place is known ('floating'), it is drawn in from where it is.
+      const a = S.area, tt = (now - u.tF) / 1000, ph = 2.1 * i + 0.7;
+      pos = [(a[0] + a[2]) / 2 + (a[2] - a[0]) * 0.34 * Math.sin(tt * 0.31 + ph) * (0.72 + 0.28 * Math.sin(tt * 0.17 + 2 * ph)),
+             (a[1] + a[3]) / 2 - 30 + (a[3] - a[1]) * 0.3 * Math.sin(tt * 0.43 + 1.7 * ph)];
+      const near = S.leaves.filter(P => P.pop > 0.5 && P.sx != null).map(P => [Math.hypot(P.sx - pos[0], P.sy - pos[1]), P]).sort((p, q) => p[0] - q[0]).slice(0, 5);
+      const slot = now / 1300 + 0.37 * i, turn = Math.floor(slot), fr = slot - turn;
+      if (near.length) {                                                      // one tentative link per turn: it reaches out, touches, and lets go
+        const P = near[Math.floor(hash('float' + i + ':' + turn) * near.length)][1], al = Math.sin(Math.PI * fr), reach = smooth(fr / 0.45);
+        ctx.strokeStyle = css(WHITE, 0.5 * al); ctx.lineWidth = 1.1; ctx.setLineDash([3, 6]); ctx.lineDashOffset = -now / 40;
+        ctx.beginPath(); ctx.moveTo(pos[0], pos[1]); ctx.lineTo(pos[0] + (P.sx - pos[0]) * reach, pos[1] + (P.sy - pos[1]) * reach); ctx.stroke(); ctx.setLineDash([]);
+        if (reach > 0.98) { ctx.strokeStyle = css(WHITE, 0.55 * al); ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(P.sx, P.sy, ((P.r || 6) + 5) * P.sc, 0, 6.2832); ctx.stroke(); }
+      }
+      if (S.t >= S.T.end + 0.6 + (S.skip ? 0 : 0.8 * i)) {                     // the tree stands
+        if (u.state === 'floating' && u.result && n.sx != null) { u.home = pos; u.state = 'absorbing'; u.tA = now; }
+      }
+    }
     if (u.state === 'absorbing') {
       const q = clamp((now - u.tA) / 5600);
       e = Math.pow(smooth(q), 1.7);                                           // slow start, then faster
@@ -611,7 +636,7 @@ function drawUploads() {
     }
     ctx.globalCompositeOperation = 'lighter';
     const R = 120 - 70 * e;
-    if (u.result) n.member.forEach((w, k) => { if (w >= 0.1) sprite(S.sprites[k], pos[0], pos[1], R, 0.45 * w); });
+    if (u.result && n.member) n.member.forEach((w, k) => { if (w >= 0.1) sprite(S.sprites[k], pos[0], pos[1], R, 0.45 * w); });
     else sprite(S.glow, pos[0], pos[1], R * 0.6, 0.25);
     ctx.globalCompositeOperation = 'source-over';
     for (let k = 0; k < 3; k++) {
@@ -620,7 +645,11 @@ function drawUploads() {
       ctx.beginPath(); ctx.arc(pos[0], pos[1], 9 + ph * (58 - 34 * e), 0, 6.2832); ctx.stroke();
     }
     ctx.fillStyle = css(WHITE); ctx.beginPath(); ctx.arc(pos[0], pos[1], 7, 0, 6.2832); ctx.fill();
-    text(u.result ? u.file : 'Reading ' + u.file + ' … the model lists what it has and lacks', pos[0], pos[1] - 26, 14.5, 0.95);
+    if (u.state === 'reading') {                                               // how far the model is, as an estimate: a ring that fills, and a percentage
+      const share = waitShare(u.wait, u.tF);
+      ctx.strokeStyle = css(ACCENT, 0.95); ctx.lineWidth = 2.4; ctx.beginPath(); ctx.arc(pos[0], pos[1], 15, -1.5708, -1.5708 + 6.2832 * share); ctx.stroke();
+      text(u.file + '   ' + Math.round(100 * share) + '%', pos[0], pos[1] - 28, 14.5, 0.95);
+    } else text(u.file, pos[0], pos[1] - 26, 14.5, 0.95);
   });
 }
 
@@ -780,6 +809,7 @@ function showPanel(n) {
   } else if (n.type === 'upload') {
     const u = n.upload, r = u.result;
     h += `<h2>${esc(u.file)}</h2>`;
+    if (r) h += '<button class="save-pdf" title="Opens the print window of the browser. Choose Save as PDF there.">Save as PDF</button>';
     if (!r) h += '<p class="muted">Reading the paper …</p>';
     else {
       const v = r.views[S.view];
@@ -866,7 +896,7 @@ function setMode(m) {
 const LEVELS = {
   papers: [[0, 0.5, 'Groups', 'Each group as one cloud with its name'], [0.27, 1, 'Tree', 'Every paper as a node'],
     [0.52, 1.5, 'Papers', 'One word for each paper of the group in view'], [0.78, 2.15, 'Authors', 'The authors of the papers of the group in view']],
-  authors: [[0, 0.5, 'Groups', 'Each group as one cloud with its name'], [0.3, 1, 'Tree', 'Every author as a node'], [0.65, 1.8, 'Names', 'The names of the authors']],
+  authors: [[0, 0.5, 'Groups', 'Each group as one cloud with its name'], [0.3, 1, 'Tree', 'Every author as a node, with as many names as fit'], [0.65, 1.8, 'Names', 'Closer: room for more names']],
 };
 const zPts = () => [...LEVELS[S.mode].map(l => [l[0], Math.log(l[1])]), [1, Math.log(4)]];
 function zoomAt(pos) {                                                       // place on the track -> zoom
@@ -914,6 +944,29 @@ function updateZoomer() {
   });
 }
 
+/* ---------- save as PDF ---------- */
+/* The details of an uploaded paper (side panel) are saved through the print window of the browser, where
+   "Save as PDF" is chosen. While printing, the page shows only that part, in dark text on white (see the print
+   rules in style.css). */
+function savePdf(part, title) {
+  const old = document.title, cls = 'print-' + part;
+  const done = () => { document.body.classList.remove(cls); document.title = old; window.removeEventListener('afterprint', done); };
+  document.body.classList.add(cls); document.title = 'MissingLink - ' + title.replace(/\.[a-z]{2,4}$/i, '');     // the proposed file name
+  window.addEventListener('afterprint', done);
+  window.print();
+}
+/* ---------- start again ---------- */
+/* A click on the name MissingLink (or Shift+R) gives a clean beginning: no uploads, no filters, the original
+   labels, the first view, and the opening from the start. */
+function startAgain() {
+  try { for (const k of Object.keys(localStorage)) if (k.startsWith('missinglink-labels:')) localStorage.removeItem(k); } catch (e) { /* nothing stored */ }
+  location.assign('/');
+}
+document.querySelector('.brand').addEventListener('click', e => { if (e.target.id !== 'count') startAgain(); });
+window.addEventListener('keydown', e => {
+  if (e.key === 'R' && e.shiftKey && !e.metaKey && !e.ctrlKey && !e.altKey && !/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName)) startAgain();
+});
+
 /* ---------- help ---------- */
 $('help-btn').addEventListener('click', () => { $('help').hidden = !$('help').hidden; });
 $('help').addEventListener('click', e => { if (e.target === $('help') || e.target.classList.contains('help-close')) $('help').hidden = true; });
@@ -951,23 +1004,35 @@ function toast(msg) {
   clearTimeout(toast.h); toast.h = setTimeout(() => { t.hidden = true; }, 5000);
 }
 
+/* ---------- waiting for the model: an estimate of the progress ---------- */
+/* The model reports no progress, so the percentage is an estimate from the time passed and the time such a step
+   took in this browser before. It reaches 90% at the expected time and then slows down; it never shows 100%
+   before the result is there. */
+const WAIT = { upload: 35 };                                                  // seconds, until this browser has its own figures
+const expected = kind => { try { return +localStorage.getItem('missinglink-wait:' + kind) || WAIT[kind] || 30; } catch (e) { return WAIT[kind] || 30; } };
+const waitShare = window.waitShare = (kind, t0) => Math.min(0.98, 1 - Math.exp(-2.3 * (performance.now() - t0) / 1000 / expected(kind)));
+const waitDone = window.waitDone = (kind, t0) => {
+  try { localStorage.setItem('missinglink-wait:' + kind, (0.5 * expected(kind) + 0.5 * (performance.now() - t0) / 1000).toFixed(1)); } catch (e) { /* not kept */ }
+};
+
 /* ---------- upload ---------- */
 async function upload(file) {
   S.skip = true;
   const id = 'u' + (S.nextUpload = (S.nextUpload || 0) + 1);
-  const u = { id, file: file.name, result: null, state: 'reading', frags: [] };
+  const u = { id, file: file.name, result: null, state: 'reading', wait: 'upload', tF: performance.now(), frags: [] };
   node(id, 'upload', { upload: u, pop: 0, r: 7 });
   S.uploads.push(u);
   try {
     const res = await fetch('/api/upload', { method: 'POST', headers: { 'X-Filename': encodeURIComponent(file.name) }, body: file });
     const json = await res.json();
     if (!res.ok) throw new Error(json.error || 'The upload failed.');
+    waitDone('upload', u.tF);
     u.result = json;
     u.frags = [json.title_guess, ...(json.snippets || [])].filter(Boolean).map(s => clip(s, 56));
     layout();
     const n = S.nodes.get(id); n.from = n.p = n.to;
     if (S.zt < 1) S.zt = 1;                                                  // show the nodes while the paper is drawn in
-    u.state = 'absorbing'; u.tA = performance.now();
+    u.state = 'floating';                                                    // it is drawn in from where it floats
     renderLegend();
     showPanel(n);
   } catch (e) {
@@ -1026,6 +1091,7 @@ $('upload-btn').addEventListener('click', () => $('file').click());
 $('file').addEventListener('change', e => { uploadAll(e.target.files); e.target.value = ''; });
 $('panel').addEventListener('click', e => {
   if (e.target.classList.contains('close')) return showPanel(null);
+  if (e.target.classList.contains('save-pdf')) return savePdf('panel', S.selected && S.selected.upload ? S.selected.upload.file : 'paper');
   const a = e.target.closest('[data-go]'); if (a) showPanel(S.nodes.get(a.dataset.go));
 });
 $('legend').addEventListener('mouseover', e => { const r = e.target.closest('.row'); S.focusGroup = r && !S.off.has(+r.dataset.g) ? +r.dataset.g : null; });   // a group that is switched off is not highlighted

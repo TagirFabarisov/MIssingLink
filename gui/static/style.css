@@ -116,7 +116,6 @@ canvas.pointing { cursor: pointer; }
 #legend .dot { width: 4px; height: 4px; border-radius: 50%; background: #ecf1ff; margin-left: -4px; }
 #legend .size { border-radius: 50%; background: var(--text-2); }
 #legend .size.s { width: 5px; height: 5px; } #legend .size.l { width: 11px; height: 11px; margin-left: -3px; }
-@media (max-width: 1400px) { .mode span { display: none; } }
 @media (max-width: 1340px) { header { gap: 10px; } .brand span { display: none; } }
 @media (max-width: 1240px) { header { gap: 10px; padding: 0 10px; } .tabs button, .mode button, button.primary { padding: 7px 9px 6px; font-size: 12.5px; letter-spacing: 0.07em; } .brand { letter-spacing: 0.16em; font-size: 15px; } }
 

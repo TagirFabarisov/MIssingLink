@@ -9,17 +9,12 @@
 /data/*
 !/data/orbilu_catalogue.csv
 
-# Experiments: everything is ignored except scripts and model instructions
-/experiments/**
-!/experiments/**/
-!/experiments/**/*.py
-!/experiments/**/prompts/*.md
-# this script names people in its labels
-/experiments/method01/assets_only.py
+# Experiments: earlier method tests with their scripts, data and results. Kept on this computer only.
+/experiments/
 
-# Viewer data: gui/data/ holds all papers analysed on this computer and is never published.
-# gui/data_public/ holds the random sample of public ORBilu papers and is published.
-/gui/data/
+# Viewer data: src/gui/data/ holds all papers analysed on this computer and is never published.
+# src/gui/data_public/ (a random sample of ORBilu papers) and src/gui/data_serval/ (the SerVal papers) are published.
+/src/gui/data/
 
 # Local settings, Python environment, caches, macOS files, any PDF
 /.claude/

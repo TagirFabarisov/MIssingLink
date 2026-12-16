@@ -6,8 +6,8 @@ the `claude` command is installed, a language model lists what the paper has and
 lack is compared with the assets of the analysed papers, each asset with their needs. Only this second step
 sends the text of the paper to a service; without the command nothing leaves this computer.
 
-The viewer shows the papers in data/ when that folder exists (all papers analysed on this computer),
-and otherwise the published sample in data_public/.
+The viewer shows the tree of the SerVal papers (data_serval/) when it is there, else the random sample of
+ORBilu papers (data_public/). Another set is shown by naming its folder, for example data.
 
 Usage: python server.py [port] [data folder]     then open http://127.0.0.1:8765
 """
@@ -35,7 +35,16 @@ N_NEIGHBOURS, SHARPNESS = 6, 0.03
 STATIC = {"/": ("static/index.html", "text/html"), "/app.js": ("static/app.js", "text/javascript"),
           "/style.css": ("static/style.css", "text/css")}
 
-DATA = HERE / (sys.argv[2] if len(sys.argv) > 2 else "data" if (HERE / "data" / "tree.json").exists() else "data_public")
+def _data_folder():
+    """The papers the viewer shows: a folder named on the command line, else the tree of the SerVal papers
+    (data_serval/), else the random sample (data_public/). The papers analysed on this computer only (data/) are
+    shown when that folder is named."""
+    if len(sys.argv) > 2:
+        return HERE / sys.argv[2]
+    return next(HERE / n for n in ("data_serval", "data_public") if (HERE / n / "tree.json").exists())
+
+
+DATA = _data_folder()
 V = dict(np.load(DATA / "vectors.npz", allow_pickle=False))
 TREE = json.loads((DATA / "tree.json").read_text())
 TITLE = {p["id"]: p["title"] for p in TREE["papers"]}

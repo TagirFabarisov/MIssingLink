@@ -804,6 +804,7 @@ function showPanel(n) {
       h += '<p class="note">These links are drawn on the tree: solid for the first list, dashed for the second. They come from the closeness of wording between the lists of the two papers. The percentage is that closeness. None has been judged.</p>';
     }
     h += `<h3>Field</h3><p>${esc(p.field)}</p><h3>Summary</h3><p>${esc(p.summary)}</p>`;
+    if (p.source === 'abstract') h += '<p class="note">The full text of this paper was not available. Its lists come from the title and the abstract only.</p>';
     h += `<h3>Lacks (${p.lacks.length})</h3><ul>${p.lacks.map(x => `<li>${esc(x)}</li>`).join('')}</ul>`;
     h += `<h3>Has (${p.has.length})</h3><ul>${p.has.map(x => `<li>${esc(x)}</li>`).join('')}</ul>`;
   } else if (n.type === 'upload') {

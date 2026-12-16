@@ -12,8 +12,9 @@ which the viewer shows as mixed colours.
 For uploads, the script stores one vector per paper computed from its full text, and the vectors
 of all single needs and assets.
 
-Usage: python build_data.py            all analysed papers        -> data/         (stays on this computer)
-       python build_data.py --public   the random sample of papers -> data_public/  (published with the code)
+Usage: python build_data.py              all analysed papers          -> data/         (stays on this computer)
+       python build_data.py --public     the random sample of papers  -> data_public/  (published with the code)
+       python build_data.py --set serval the papers of a unit, described by src/describe_papers.py -> data_serval/
        add --links to only add the years and the links between papers to data that is already built
 """
 import json
@@ -27,7 +28,7 @@ from scipy.cluster.hierarchy import fcluster, linkage
 from sklearn.feature_extraction.text import TfidfVectorizer
 
 HERE = Path(__file__).parent
-V1 = HERE.parent / "experiments" / "method01"     # profiles and paper texts, kept on this computer only
+V1 = HERE.parent.parent / "experiments" / "method01"     # profiles and paper texts, kept on this computer only
 MODEL = "BAAI/bge-base-en-v1.5"
 N_BRANCHES, N_GROUPS = 3, 8
 TEMPERATURE = 0.04
@@ -203,12 +204,33 @@ def paper_links(E, item_paper, item_kind, item_text, n_links=5):
     return out
 
 
+def papers_of_set(name):
+    """The papers of one unit as described by src/describe_papers.py (data/<name>/): the record of the catalogue,
+    the lists the model wrote, and the text they were written from."""
+    base = HERE.parent.parent / "data" / name
+    papers = []
+    for r in json.loads((base / "papers.json").read_text()):
+        f = base / "profiles" / f"{r['num']}.json"
+        if not f.exists():
+            continue
+        p = json.loads(f.read_text())
+        uni = set(r["unilu_authors"])
+        papers.append({"id": r["id"], "title": r["title"], "field": p.get("field", ""), "summary": p.get("summary", ""), "year": r["year"],
+                       "authors": [{"name": short_name(a)[0], "unilu": a in uni} for a in r["all_authors"]],
+                       "source": p.get("source", "full text"),
+                       "has": [x["neutral"] for x in p["has"]],
+                       "lacks": [re.sub(r"^Needs (\w)", lambda m: m.group(1).upper(), x["neutral"]) for x in p["lacks"]],
+                       "text": json.loads((base / "text" / f"{r['num']}.txt").read_text())["text"]})
+    return papers
+
+
 def main():
+    name = sys.argv[sys.argv.index("--set") + 1].lower() if "--set" in sys.argv else None
     public = "--public" in sys.argv
     sets = ("eval2",) if public else ("eval1", "eval2")     # eval1 holds the reference papers, which are not published
-    out_dir = HERE / ("data_public" if public else "data")
+    out_dir = HERE / (f"data_{name}" if name else "data_public" if public else "data")
     out_dir.mkdir(exist_ok=True)
-    years = paper_years(sets)
+    years = {} if name else paper_years(sets)
     if "--years" in sys.argv or "--links" in sys.argv:    # only add years and links to data that is already built
         tree = json.loads((out_dir / "tree.json").read_text())
         z = np.load(out_dir / "vectors.npz", allow_pickle=False)
@@ -221,8 +243,12 @@ def main():
         return
     from sentence_transformers import SentenceTransformer
     model = SentenceTransformer(MODEL)
-    papers, items = [], []
-    for ev in sets:
+    papers, items = papers_of_set(name) if name else [], []
+    for p in papers:
+        for kind in ("has", "lacks"):
+            for t in p[kind]:
+                items.append({"paper": p["id"], "kind": kind, "text": t})
+    for ev in ([] if name else sets):
         authors = json.loads((V1 / ev / "authors.json").read_text())
         for f in sorted((V1 / ev / "profiles").glob("*.json")):
             p = json.loads(f.read_text())
@@ -243,9 +269,9 @@ def main():
 
     text_vecs = []
     for p in papers:
-        c = model.encode(chunks(Path(p["text_file"]).read_text(errors="ignore")), normalize_embeddings=True, show_progress_bar=False)
+        text = p.pop("text", None) or Path(p.pop("text_file")).read_text(errors="ignore")
+        c = model.encode(chunks(text), normalize_embeddings=True, show_progress_bar=False)
         text_vecs.append(unit(c.mean(axis=0)))
-        del p["text_file"]
     text_vecs = np.array(text_vecs)
 
     out = {"papers": papers, "views": {}}
@@ -271,7 +297,7 @@ def main():
             w_names = json.loads(written.read_text())
             for g in range(N_GROUPS):
                 key = v + "|" + " ".join(sorted(p["id"] for k, p in enumerate(papers) if groups[k] == g))
-                names[g] = w_names.get(key, names[g])
+                names[g] = w_names.get(key, w_names.get(f"{v}|{g}", names[g]))      # by the exact set of papers, or by view and group number
         words = group_words(papers, groups)
         out["views"][v] = {
             "groups": [{"id": int(g), "name": names[g], "branch": int(Counter(branches[groups == g]).most_common(1)[0][0]),

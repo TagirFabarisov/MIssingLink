@@ -10,7 +10,7 @@ validation). The tool groups the papers by these lists and shows them in an inte
 
 <img src="docs/upload.png" alt="An uploaded paper linked to its closest papers and their authors" width="720">
 
-Top: the tree of a sample of 40 ORBilu papers after one zoom step; the papers of the group in view carry a one-word label.
+Top: the tree of the 152 papers of the SerVal group after one zoom step; the papers of the group in view carry a one-word label.
 Bottom: an uploaded paper read by the model, linked to the papers that have what it lacks (solid)
 and to the papers that lack what it has (dashed), with their authors.
 
@@ -37,23 +37,49 @@ through what they lack.
   the model reads, the paper floats above the tree with an estimated percentage. Its details
   can be saved as a PDF.
 - A click on the name MissingLink starts again from a clean tree.
+- `src/describe_papers.py` describes the papers of a research unit from their full text, so the
+  tree can be built for any unit of the catalogue.
 - The harvested ORBilu catalogue is in `data/orbilu_catalogue.csv` (56,460 records).
 
 **Run it**
 
 ```bash
-pip install -r gui/requirements.txt
-python gui/server.py
+pip install -r requirements.txt
+python src/gui/server.py
 ```
 
-Then open http://127.0.0.1:8765. The first start downloads the embedding model once (about 440 MB).
+Then open http://127.0.0.1:8765. It shows the SerVal tree; `python src/gui/server.py 8765 data_public`
+shows the random sample. The first start downloads the embedding model once (about 440 MB).
 Uploading a PDF needs `pdftotext` (part of poppler). Reading an uploaded paper with the language
 model needs the `claude` command, installed and signed in; the text of the paper is then sent to
 that service. Without the command the paper is placed by the closeness of its text alone, on
 your own computer.
 
+**Describe more papers**
+
+```bash
+python src/describe_papers.py --unit SerVal
+python src/gui/build_data.py --set serval
+```
+
+The first command takes the papers of a unit from the catalogue, fetches the open-access PDFs from
+ORBilu and lets the language model describe each paper from its full text. A paper costs about
+30,000 tokens; `--budget` sets a ceiling for the whole run. The second command builds the tree.
+
+**Layout**
+
+| Path | Content |
+|---|---|
+| `src/gui/` | The viewer: local server, page, and the data of the trees (`data_serval/`, `data_public/`). |
+| `src/describe_papers.py` | Fetches the papers of a unit and lets the model describe them. |
+| `src/harvest_orbilu.py` | Reads the public ORBilu records. |
+| `src/sample_orbilu.py` | Draws a random sample of papers from the harvest. |
+| `src/prompts/` | The instructions given to the language model. |
+| `data/orbilu_catalogue.csv` | The harvested ORBilu catalogue. |
+
 ## Status
 
-This is ongoing research and the method is not settled. The viewer ships with a random sample of
-40 ORBilu papers. A language model wrote their descriptions, and the authors of the papers have
-not checked them.
+This is ongoing research and the method is not settled. The viewer ships with two trees: the
+152 papers of the SerVal group (131 described from their full text, 21 from their abstract)
+and a random sample of 40 ORBilu papers. A language model wrote all descriptions, and the authors
+of the papers have not checked them.
